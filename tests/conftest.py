@@ -16,6 +16,9 @@ from flask import Flask
 from flask_mail import Mail
 from flask_menu import Menu as FlaskMenu
 from invenio_accounts import InvenioAccounts
+from invenio_accounts.views.settings import (
+    create_settings_blueprint as create_accounts_settings_blueprint,
+)
 from invenio_celery import InvenioCelery
 from invenio_db import InvenioDB, db
 from invenio_i18n import Babel, InvenioI18N
@@ -63,6 +66,9 @@ def base_app(request):
     base_app = Flask("testapp")
     base_app.config.update(
         ACCOUNTS_LOCAL_LOGIN_ENABLED=True,
+        # Most tests connect and disconnect accounts. The tests in
+        # test_reauth.py turn the confirmation by email on.
+        ACCOUNTS_REAUTH_ENABLED=False,
         TESTING=True,
         WTF_CSRF_ENABLED=False,
         LOGIN_DISABLED=False,
@@ -182,6 +188,9 @@ def _init_app(app_):
     InvenioOAuthClient(app_)
     app_.register_blueprint(blueprint_client)
     app_.register_blueprint(blueprint_settings)
+    # The Linked accounts page uses the unlock box from invenio-accounts
+    if "invenio_accounts" not in app_.blueprints:
+        app_.register_blueprint(create_accounts_settings_blueprint(app_))
 
     with app_.app_context():
         userprofiles_finalize_app(app_)
@@ -314,10 +323,9 @@ def remote():
     )()
 
 
-@pytest.fixture
-def views_fixture(base_app, params, models_fixture):
-    """Flask application with example data used to test views."""
-    base_app.config["OAUTHCLIENT_REMOTE_APPS"].update(
+def _add_example_remote_apps(app_, params):
+    """Add the example remote apps used to test views."""
+    app_.config["OAUTHCLIENT_REMOTE_APPS"].update(
         dict(
             test=dict(
                 authorized_handler=lambda *args, **kwargs: "TEST",
@@ -346,6 +354,19 @@ def views_fixture(base_app, params, models_fixture):
         )
     )
 
+
+@pytest.fixture
+def views_fixture(base_app, params, models_fixture):
+    """Flask application with example data used to test views."""
+    _add_example_remote_apps(base_app, params)
+    return _init_app(base_app)
+
+
+@pytest.fixture
+def views_fixture_with_reauth(base_app, params, models_fixture):
+    """Like views_fixture, but linking accounts needs a confirmation by email."""
+    base_app.config["ACCOUNTS_REAUTH_ENABLED"] = True
+    _add_example_remote_apps(base_app, params)
     return _init_app(base_app)
 
 
