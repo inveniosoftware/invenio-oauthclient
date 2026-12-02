@@ -1,10 +1,18 @@
-# SPDX-FileCopyrightText: 2015-2018 CERN.
+# SPDX-FileCopyrightText: 2015-2026 CERN.
 # SPDX-License-Identifier: MIT
 
 """Client blueprint used to handle OAuth callbacks."""
 
 from flask import Blueprint, abort, current_app, redirect, request, session, url_for
+from flask_login import current_user
 from flask_oauthlib.client import OAuthException
+from invenio_accounts.reauth import (
+    is_reauth_fresh,
+    reauth_locked_response,
+    reauth_redirect,
+    reauth_required,
+    reauth_required_api,
+)
 from invenio_accounts.views import login as base_login
 from invenio_db import db
 from itsdangerous import BadData
@@ -111,6 +119,19 @@ def _login(remote_app, authorized_view_name):
     )
 
 
+def _is_linking_without_confirmation():
+    """Return whether a logged-in user wants to link an account too soon.
+
+    The login views also link accounts: when the user is already logged in,
+    the remote account gets connected to theirs. Linking waits until the
+    user confirms it's them, see :mod:`invenio_accounts.reauth`. Logging in
+    works as before.
+    """
+    if not current_user.is_authenticated:
+        return False
+    return not is_reauth_fresh()
+
+
 @blueprint.route("/login/<remote_app>/")
 def login(remote_app):
     """Send user to remote application for authentication."""
@@ -120,6 +141,10 @@ def login(remote_app):
         .get("hide", False)
     ):
         abort(404)
+
+    if _is_linking_without_confirmation():
+        # Back to the page with the Connect button, which has the unlock box
+        return reauth_redirect(request.args.get("next"))
 
     try:
         return _login(remote_app, ".authorized")
@@ -136,6 +161,9 @@ def rest_login(remote_app):
         .get("hide", False)
     ):
         abort(404)
+
+    if _is_linking_without_confirmation():
+        return reauth_locked_response()
 
     try:
         return _login(remote_app, ".rest_authorized")
@@ -265,6 +293,7 @@ def _disconnect(remote_app):
 
 
 @blueprint.route("/disconnect/<remote_app>/")
+@reauth_required()
 def disconnect(remote_app):
     """Disconnect user from remote application.
 
@@ -277,6 +306,7 @@ def disconnect(remote_app):
 
 
 @rest_blueprint.route("/disconnect/<remote_app>/")
+@reauth_required_api()
 def rest_disconnect(remote_app):
     """Disconnect user from remote application.
 

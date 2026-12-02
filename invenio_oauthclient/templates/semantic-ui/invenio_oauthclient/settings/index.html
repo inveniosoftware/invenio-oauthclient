@@ -5,14 +5,19 @@
 
 {%- extends config.OAUTHCLIENT_SETTINGS_TEMPLATE %}
 
+{%- from "invenio_accounts/settings/reauth_box.html" import reauth_box %}
+
 {% set panel_title = _("Linked accounts") %}
 {% set panel_icon = "linkify icon" %}
 {# Count the number of linked accounts that are not link-only (we cannot disconnect the user's only non-link-only account) #}
 {% set num_linked_services = services|selectattr("link_only", "eq", False)|selectattr("account")|list|length %}
 {% set can_disconnect = (num_linked_services > 1 or not only_external_login) %}
+{#- Connect and Disconnect stay disabled until the user confirms it's them #}
+{% set locked = is_reauth_locked() %}
 
 {% block settings_body %}
   <div class="ui segment">
+    {{ reauth_box("linked_accounts", _("Manage linked accounts")) }}
     {% block oauth_body_text %}
       <p>
         {{ _('Tired of entering password for %(sitename)s every time you sign in? Set up single sign-on with one or more of the services below:',
@@ -45,7 +50,8 @@
             <a
               role="button"
               href="{{url_for('invenio_oauthclient.disconnect', remote_app=s.appid)}}"
-              class="ui compact button mini"
+              class="ui compact button mini{% if locked %} disabled{% endif %}"
+              {% if locked %} aria-disabled="true" tabindex="-1"{% endif %}
             >
               <i class="close icon" aria-hidden="true"></i>
               {{ _('Disconnect') }}
@@ -54,7 +60,8 @@
             <a
               role="button"
               href="{{url_for('invenio_oauthclient.login', remote_app=s.appid)}}"
-              class="ui compact basic button mini"
+              class="ui compact basic button mini{% if locked %} disabled{% endif %}"
+              {% if locked %} aria-disabled="true" tabindex="-1"{% endif %}
             >
               <i class="linkify icon" aria-hidden="true"></i>
               {{ _('Connect') }}
