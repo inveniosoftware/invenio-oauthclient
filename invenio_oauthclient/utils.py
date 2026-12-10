@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2015-2023 CERN.
+# SPDX-FileCopyrightText: 2015-2026 CERN.
 # SPDX-FileCopyrightText: 2024-2025 Graz University of Technology.
 # SPDX-License-Identifier: MIT
 
@@ -134,7 +134,6 @@ def _create_registrationform(*args, **kwargs):
 
     class RegistrationForm(_security.confirm_register_form):
         password = None
-        recaptcha = None
         submit = None  # defined in the template
 
     return RegistrationForm(*args, **kwargs)
@@ -146,10 +145,21 @@ def create_registrationform(*args, **kwargs):
     return func(*args, **kwargs)
 
 
-def create_csrf_disabled_registrationform(remote):
-    """Create a registration form with CSRF disabled."""
+def create_csrf_disabled_registrationform(remote, captcha=False):
+    """Create a registration form with CSRF disabled.
+
+    :param remote: The remote application.
+    :param captcha: Keep the captcha field (``altcha``) that invenio-accounts
+        adds to the registration form when enabled. Set it when the form is
+        filled in and submitted by the user. When registering the user
+        automatically with the information from the external provider, nobody
+        can solve the captcha: the provider has already authenticated the user.
+    """
     func = current_app.config["OAUTHCLIENT_SIGNUP_FORM"]
-    return func(oauth_remote_app=remote, **_get_csrf_disabled_param())
+    form = func(oauth_remote_app=remote, **_get_csrf_disabled_param())
+    if not captcha and "altcha" in form:
+        del form["altcha"]
+    return form
 
 
 def fill_form(form, data):

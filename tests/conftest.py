@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2015-2025 CERN.
+# SPDX-FileCopyrightText: 2015-2026 CERN.
 # SPDX-FileCopyrightText: 2018 University of Chicago.
 # SPDX-FileCopyrightText: 2023-2025 Graz University of Technology.
 # SPDX-FileCopyrightText: 2026 KTH Royal Institute of Technology.
@@ -15,7 +15,15 @@ import pytest
 from flask import Flask
 from flask_mail import Mail
 from flask_menu import Menu as FlaskMenu
+from flask_webpackext.manifest import (
+    JinjaManifest,
+    JinjaManifestEntry,
+    JinjaManifestLoader,
+)
 from invenio_accounts import InvenioAccounts
+from invenio_accounts.views.settings import create_settings_blueprint
+from invenio_app.ext import InvenioApp
+from invenio_assets import InvenioAssets
 from invenio_celery import InvenioCelery
 from invenio_db import InvenioDB, db
 from invenio_i18n import Babel, InvenioI18N
@@ -46,6 +54,26 @@ from invenio_oauthclient._compat import monkey_patch_werkzeug  # noqa isort:skip
 
 from flask_oauthlib.client import OAuth as FlaskOAuth  # noqa isort:skip
 from flask_oauthlib.client import OAuthResponse  # noqa isort:skip
+
+
+class MockJinjaManifest(JinjaManifest):
+    """Mock manifest, to avoid having to compile the assets."""
+
+    def __getitem__(self, key):
+        """Get a manifest entry."""
+        return JinjaManifestEntry(key, [key])
+
+    def __getattr__(self, name):
+        """Get a manifest entry."""
+        return JinjaManifestEntry(name, [name])
+
+
+class MockManifestLoader(JinjaManifestLoader):
+    """Manifest loader creating a mocked manifest."""
+
+    def load(self, filepath):
+        """Load the manifest."""
+        return MockJinjaManifest()
 
 
 @pytest.fixture
@@ -140,12 +168,19 @@ def base_app(request):
         THEME_ICONS={"semantic-ui": dict(link="linkify icon")},
         OAUTHCLIENT_SETTINGS_TEMPLATE="invenio_oauthclient/settings/base.html",
         USERPROFILES_EXTEND_SECURITY_FORMS=False,
+        WEBPACKEXT_MANIFEST_LOADER=MockManifestLoader,
+        # keep the ALTCHA proof-of-work cheap, when enabled
+        ACCOUNTS_ALTCHA_ALGORITHM="SHA-256",
+        ACCOUNTS_ALTCHA_COST=1,
     )
+    # extra config, e.g. via ``pytest.mark.parametrize(..., indirect=True)``
+    base_app.config.update(getattr(request, "param", {}))
     FlaskMenu(base_app)
     Babel(base_app)
     Mail(base_app)
     InvenioDB(base_app)
     InvenioAccounts(base_app)
+    InvenioAssets(base_app)
     InvenioI18N(base_app)
     InvenioCelery(base_app)
 
@@ -167,6 +202,16 @@ def base_app(request):
             db.engine.dispose()
 
     request.addfinalizer(teardown)
+
+    # e.g. the ALTCHA challenge endpoint
+    base_app.register_blueprint(create_settings_blueprint(base_app))
+    if base_app.config.get("ACCOUNTS_ALTCHA_ENABLED"):
+        # the rate limiter storage makes a solved ALTCHA challenge single-use,
+        # as in production
+        base_app.config.update(
+            APP_ENABLE_SECURE_HEADERS=False, RATELIMIT_STORAGE_URI="memory://"
+        )
+        InvenioApp(base_app)
 
     base_app.test_request_context().push()
 

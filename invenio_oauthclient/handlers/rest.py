@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2015-2022 CERN.
+# SPDX-FileCopyrightText: 2015-2026 CERN.
 # SPDX-License-Identifier: MIT
 
 """Handlers for customizing oauthclient endpoints."""
@@ -257,7 +257,7 @@ def signup_handler(remote, *args, **kwargs):
     :returns: Redirect response or the template rendered.
     """
     remote_app_config = current_app.config["OAUTHCLIENT_REST_REMOTE_APPS"][remote.name]
-    form = create_csrf_disabled_registrationform(remote)
+    form = create_csrf_disabled_registrationform(remote, captcha=True)
     if not form.is_submitted():
         # Show the form when the user is redirected here after `authorized`
         # (GET request), to fill in the missing information (e.g. e-mail)

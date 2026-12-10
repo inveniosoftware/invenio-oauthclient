@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2015-2018 CERN.
+# SPDX-FileCopyrightText: 2015-2026 CERN.
 # SPDX-License-Identifier: MIT
 
 """Test case for ORCID oauth remote app."""
@@ -10,7 +10,14 @@ from flask import session, url_for
 from flask_login import current_user
 from flask_security import login_user
 from flask_security.utils import hash_password
-from helpers import check_response_redirect_url_args, get_state, mock_response
+from helpers import (
+    altcha_parametrize,
+    check_response_redirect_url_args,
+    get_state,
+    is_altcha_enabled,
+    mock_response,
+    solve_altcha,
+)
 from invenio_accounts.models import User
 from invenio_db import db
 
@@ -56,6 +63,7 @@ def test_login(app_rest, example_orcid):
     assert params["state"]
 
 
+@altcha_parametrize
 def test_authorized_signup(app_rest_with_userprofiles, example_orcid, orcid_bio):
     """Test authorized callback with sign-up."""
     app = app_rest_with_userprofiles
@@ -104,6 +112,15 @@ def test_authorized_signup(app_rest_with_userprofiles, example_orcid, orcid_bio)
             body=orcid_bio,
             content_type="application/orcid+json; qs=2;charset=UTF-8",
         )
+
+        if is_altcha_enabled(app):
+            # the captcha is required
+            c.post(
+                url_for("invenio_oauthclient.rest_signup", remote_app="orcid"),
+                data=data,
+            )
+            assert User.query.filter_by(email=example_email).count() == 0
+            data["altcha"] = solve_altcha(c)
 
         # User fills form to register
         resp = c.post(

@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2016-2018 CERN.
+# SPDX-FileCopyrightText: 2016-2026 CERN.
 # SPDX-License-Identifier: MIT
 
 """Test utils."""
@@ -8,6 +8,7 @@ from urllib.parse import quote_plus
 
 import pytest
 from flask_security.confirmable import _security
+from helpers import altcha_parametrize, is_altcha_enabled
 from invenio_db import db
 
 from invenio_oauthclient.errors import AlreadyLinkedError
@@ -338,3 +339,20 @@ def test_precedence_mask(app):
     patch_dictionary(input_values, user_info)
 
     assert input_values == expected_values
+
+
+@altcha_parametrize
+def test_registrationform_altcha(app):
+    """The captcha is kept on forms filled in by the user only."""
+    remote = list(current_oauthclient.oauth.remote_apps.values())[0]
+    enabled = is_altcha_enabled(app)
+    with app.test_request_context():
+        # shown to and submitted by the user
+        assert ("altcha" in create_registrationform()) == enabled
+        assert (
+            "altcha" in create_csrf_disabled_registrationform(remote, captcha=True)
+        ) == enabled
+        # automatic registration with the info from the external provider
+        form = create_csrf_disabled_registrationform(remote)
+        assert "altcha" not in form
+        assert getattr(form, "altcha", None) is None

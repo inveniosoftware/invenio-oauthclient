@@ -1,5 +1,5 @@
 {#
-  SPDX-FileCopyrightText: 2015-2020 CERN.
+  SPDX-FileCopyrightText: 2015-2026 CERN.
   SPDX-License-Identifier: MIT
 #}
 
@@ -33,7 +33,7 @@
     {{ render_field_errors(field.errors) }}
   {%- endif %}
   <div class="field ">
-    {%- if field.widget.input_type == 'hidden' %}
+    {%- if field.widget.input_type == 'hidden' or field.type == 'AltchaField' %}
       {{ field() }}
     {%- elif field.widget.input_type == 'checkbox' %}
       {{ render_checkbox(field, label=_(field.label.text | string)) }}
