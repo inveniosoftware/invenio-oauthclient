@@ -8,6 +8,10 @@
 Changes
 =======
 
+Version v9.4.0 (released 2026-12-10)
+
+- fix(signup): support ALTCHA captcha
+
 Version v9.3.0 (released 2026-11-25)
 
 - chore(setup): bump dependencies
