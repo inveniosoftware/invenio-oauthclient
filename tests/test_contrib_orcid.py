@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2015-2018 CERN.
+# SPDX-FileCopyrightText: 2015-2026 CERN.
 # SPDX-License-Identifier: MIT
 
 """Test case for ORCID oauth remote app."""
@@ -10,7 +10,13 @@ from flask import session, url_for
 from flask_login import current_user
 from flask_security import login_user
 from flask_security.utils import hash_password
-from helpers import get_state, mock_response
+from helpers import (
+    altcha_parametrize,
+    get_state,
+    is_altcha_enabled,
+    mock_response,
+    solve_altcha,
+)
 from invenio_accounts.models import User
 from invenio_db import db
 
@@ -56,6 +62,7 @@ def test_login(app, example_orcid):
     assert params["state"]
 
 
+@altcha_parametrize
 def test_authorized_signup(app_with_userprofiles, example_orcid, orcid_bio):
     """Test authorized callback with sign-up."""
     app = app_with_userprofiles
@@ -86,6 +93,10 @@ def test_authorized_signup(app_with_userprofiles, example_orcid, orcid_bio):
         # User load sign-up page.
         resp = c.get(url_for("invenio_oauthclient.signup", remote_app="orcid"))
         assert resp.status_code == 200
+        html = resp.get_data(as_text=True)
+        # the captcha widget and its bundle are rendered only when enabled
+        assert ("<altcha-widget" in html) == is_altcha_enabled(app)
+        assert ("invenio-accounts-altcha.js" in html) == is_altcha_enabled(app)
 
         account_info = session[token_session_key("orcid") + "_account_info"]
         data = {
@@ -104,6 +115,17 @@ def test_authorized_signup(app_with_userprofiles, example_orcid, orcid_bio):
             body=orcid_bio,
             content_type="application/orcid+json; qs=2;charset=UTF-8",
         )
+
+        if is_altcha_enabled(app):
+            # the captcha is required
+            resp = c.post(
+                url_for("invenio_oauthclient.signup", remote_app="orcid"),
+                data=data,
+            )
+            assert resp.status_code == 200
+            assert "not a robot" in resp.get_data(as_text=True)
+            assert User.query.filter_by(email=example_email).count() == 0
+            data["altcha"] = solve_altcha(c)
 
         # User fills form to register
         resp = c.post(

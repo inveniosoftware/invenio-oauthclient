@@ -1,9 +1,17 @@
 {#
-  SPDX-FileCopyrightText: 2015-2018 CERN.
+  SPDX-FileCopyrightText: 2015-2026 CERN.
   SPDX-License-Identifier: MIT
 #}
 
 {% macro render_field(field, icon="", placeholder='', autofocus=False) %}
+  {%- if field.type == 'AltchaField' %}
+  <div class="form-group{% if field.errors %} has-error{% endif %}">
+    {{ field() }}
+    {%- for error in field.errors %}
+    <span class="help-block">{{ error }}</span>
+    {%- endfor %}
+  </div>
+  {%- else %}
   <div class="form-group {% if icon %} has-feedback{% endif %}{% if field.errors %} has-error{% endif %}">
     {%- set extras = dict(autofocus="") if autofocus else dict() %}
     {{field(class_="form-control", placeholder=placeholder or _(field.label.text | string), **extras)}}
@@ -11,6 +19,7 @@
     <i class="{{icon}} form-control-feedback" aria-hidden="true" ></i>
     {%- endif%}
   </div>
+  {%- endif %}
 {% endmacro %}
 
 

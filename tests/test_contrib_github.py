@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2016-2018 CERN.
+# SPDX-FileCopyrightText: 2016-2026 CERN.
 # SPDX-License-Identifier: MIT
 
 """Test case for github oauth remote app."""
@@ -12,7 +12,7 @@ from flask import session, url_for
 from flask_login import current_user
 from flask_security import login_user
 from flask_security.utils import hash_password
-from helpers import check_redirect_location, mock_response
+from helpers import altcha_parametrize, check_redirect_location, mock_response
 from invenio_accounts.models import User
 from invenio_db import db
 
@@ -68,6 +68,7 @@ class MockGh(object):
         return Me(id="githubuser", name="John", login="mynick")
 
 
+@altcha_parametrize
 def test_authorized_signup_valid_user(app, example_github):
     """Test authorized callback with sign-up."""
     example_email = "info@inveniosoftware.org"

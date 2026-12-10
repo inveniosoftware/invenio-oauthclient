@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2023-2025 CERN.
+# SPDX-FileCopyrightText: 2023-2026 CERN.
 # SPDX-License-Identifier: MIT
 
 """Authorize handlers."""
@@ -209,6 +209,10 @@ def extra_signup_handler(remote, form, *args, **kwargs):
 
     handlers = current_oauthclient.signup_handlers[remote.name]
     if form.validate_on_submit():
+        # The captcha has been verified. `oauth_register` validates the form
+        # again, but a captcha solution can be used only once.
+        if "altcha" in form:
+            del form["altcha"]
         # remove the autoregister flag that marks the authorized flow
         session.pop(session_prefix + "_autoregister", None)
         account_info = session.pop(session_prefix + "_account_info")

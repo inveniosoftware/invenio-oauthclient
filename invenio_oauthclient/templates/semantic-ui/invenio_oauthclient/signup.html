@@ -1,5 +1,5 @@
 {#
-  SPDX-FileCopyrightText: 2015-2020 CERN.
+  SPDX-FileCopyrightText: 2015-2026 CERN.
   SPDX-License-Identifier: MIT
 #}
 
@@ -47,3 +47,10 @@
 </div>
 </div>
 {% endblock %}
+
+{%- block javascript %}
+  {{ super() }}
+  {%- if form.altcha %}
+    {{ webpack['invenio-accounts-altcha.js'] }}
+  {%- endif %}
+{%- endblock javascript %}
